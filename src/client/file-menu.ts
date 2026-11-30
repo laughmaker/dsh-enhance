@@ -67,7 +67,24 @@ interface RemoteSession {
 type MenuText = TranslateNS<typeof LOCALE_NS>
 
 /** Optional seams, overridable in tests. */
+export interface FileMenuTarget {
+  path: string
+  nativePreview?: () => void
+  directory?: boolean
+  nativeSessionId?: string
+  current?: () => boolean
+}
+
 export interface FileMenuDeps {
+  /** Host-specific hit testing and operations. DSH supplies its defaults below. */
+  document?: Document
+  fileTarget?: (node: Node | null) => FileMenuTarget | undefined
+  webTarget?: (node: Node | null) => { anchor: HTMLAnchorElement; url: string } | undefined
+  openLinkTab?: (url: string) => Promise<string>
+  separateWindow?: boolean
+  openFile?: (target: FileMenuTarget, request: OpenPathRequest) => Promise<boolean>
+  listFileApps?: (target: FileMenuTarget) => Promise<AppEntry[]>
+  readFile?: (target: FileMenuTarget, purpose: 'copy' | 'save') => Promise<Response>
   /** Open or reveal a path. Returns whether the Host acknowledged it. */
   openPath?: (request: OpenPathRequest) => Promise<boolean>
   /** Installed handlers for one file. */
@@ -260,10 +277,11 @@ interface SaveHandle {
  * @param deps - optional seams.
  * @returns disposer removing every listener and any open menu.
  */
-export function installFileMenu(ctx: Context, t: MenuText, deps: FileMenuDeps = {}): () => void {
-  if (typeof document === 'undefined') return () => {}
-  const doc = document
-  const session = (ctx as unknown as { remote?: { session?: RemoteSession } }).remote?.session
+export function installFileMenu(ctx: Context | undefined, t: MenuText, deps: FileMenuDeps = {}): () => void {
+  const doc = deps.document ?? (typeof document === 'undefined' ? undefined : document)
+  if (!doc) return () => {}
+  const win = doc.defaultView!
+  const session = (ctx as { remote?: { session?: RemoteSession } } | undefined)?.remote?.session
 
   const openPath = deps.openPath ?? (async request => {
     if (session === undefined) return false
@@ -294,28 +312,31 @@ export function installFileMenu(ctx: Context, t: MenuText, deps: FileMenuDeps = 
 
   const copy = deps.copy ?? copyText
 
+  let disposed = false
+  const toasts = new Map<HTMLElement, number>()
   /** Transient result bubble, so a failed action is never silent. */
   const toast = (text: string): void => {
-    if (text === '') return
+    if (disposed || text === '') return
     const element = doc.createElement('div')
     element.className = 'dsh-file-menu__toast'
     element.setAttribute('role', 'status')
     element.textContent = text
     doc.body.appendChild(element)
-    window.setTimeout(() => element.remove(), 2600)
+    toasts.set(element, win.setTimeout(() => { element.remove(); toasts.delete(element) }, 2600))
   }
 
   let menu: HTMLElement | undefined
   let submenu: HTMLElement | undefined
   let appsRequest: Promise<AppEntry[]> | undefined
-  let path = ''
+  let file: FileMenuTarget = { path: '' }
+  let trigger: HTMLElement | undefined
   let withItem: HTMLElement | undefined
   /** Invalidates an in-flight catalog read when the menu or submenu closes. */
   let generation = 0
 
   /** Read the catalog once per menu, so the submenu never waits twice. */
   const loadApps = (): Promise<AppEntry[]> => {
-    appsRequest ??= applications(path)
+    appsRequest ??= deps.listFileApps ? deps.listFileApps(file) : applications(file.path)
     return appsRequest
   }
 
@@ -344,7 +365,6 @@ export function installFileMenu(ctx: Context, t: MenuText, deps: FileMenuDeps = 
     generation = mine
     const apps = await loadApps()
     if (generation !== mine || menu === undefined || withItem === undefined) return
-    submenu?.remove()
     const sub = doc.createElement('div')
     sub.className = 'dsh-file-menu dsh-file-menu__submenu'
     sub.setAttribute(MENU_ATTRIBUTE, '')
@@ -386,7 +406,9 @@ export function installFileMenu(ctx: Context, t: MenuText, deps: FileMenuDeps = 
 
   /** Run one action, then close the menu and report the outcome. */
   const act = async (work: () => Promise<string>): Promise<void> => {
+    const owner = trigger
     close()
+    if ((deps.fileTarget || deps.webTarget) && owner?.isConnected) owner.focus({ preventScroll: true })
     try {
       toast(await work())
     } catch (error) {
@@ -396,17 +418,25 @@ export function installFileMenu(ctx: Context, t: MenuText, deps: FileMenuDeps = 
 
   /** A native open that must be acknowledged by the Host. */
   const mustOpen = async (request: OpenPathRequest, done: string): Promise<string> => {
-    if (!await openPath(request)) throw new Error(t('fileMenu.noDesktop'))
+    if (!isCurrent(file) || !await (deps.openFile ? deps.openFile(file, request) : openPath(request))) throw new Error(t('fileMenu.noDesktop'))
     return t(done)
   }
 
   /** Open in one chosen application. */
   const runOpenWith = (application: string): Promise<void> => act(async () =>
-    mustOpen({ path, application }, 'fileMenu.done.opened'))
+    mustOpen({ path: file.path, application }, 'fileMenu.done.opened'))
+
+  const isCurrent = (target: FileMenuTarget) => !disposed && target.current?.() !== false
+  async function read(target: FileMenuTarget, purpose: 'copy' | 'save') {
+    if (!isCurrent(target)) throw new Error(t('fileMenu.noDesktop'))
+    const result = await (deps.readFile ? deps.readFile(target, purpose) : fetchFile(target.path))
+    if (!isCurrent(target)) throw new Error(t('fileMenu.noDesktop'))
+    return result
+  }
 
   /** Copy the file's text to the clipboard. */
   const runCopyContents = async (): Promise<string> => {
-    const text = await (await fetchFile(path)).text()
+    const text = await (await read(file, 'copy')).text()
     if (text.includes('\u0000')) throw new Error(t('fileMenu.notText'))
     await copy(text)
     return t('fileMenu.done.copyContents')
@@ -414,8 +444,9 @@ export function installFileMenu(ctx: Context, t: MenuText, deps: FileMenuDeps = 
 
   /** Save the file through a native picker, or as a browser download. */
   const runSaveAs = async (): Promise<string> => {
-    const blob = await (await fetchFile(path)).blob()
-    const name = path.split(/[\\/]/).pop() || 'file'
+    const target = file
+    const blob = await (await read(target, 'save')).blob()
+    const name = target.path.split(/[\\/]/).pop() || 'file'
     const picker = (window as unknown as {
       showSaveFilePicker?: (options: { suggestedName: string }) => Promise<SaveHandle>
     }).showSaveFilePicker
@@ -464,7 +495,10 @@ export function installFileMenu(ctx: Context, t: MenuText, deps: FileMenuDeps = 
       event.stopPropagation()
       switch (action) {
         case 'default':
-          void act(() => mustOpen({ path }, 'fileMenu.done.opened'))
+          void act(() => mustOpen({ path: file.path }, 'fileMenu.done.opened'))
+          break
+        case 'preview':
+          if (isCurrent(file)) { close(); file.nativePreview?.() }
           break
         case 'with':
           void showSubmenu()
@@ -474,7 +508,7 @@ export function installFileMenu(ctx: Context, t: MenuText, deps: FileMenuDeps = 
           break
         case 'copy-path':
           void act(async () => {
-            await copy(path)
+            await copy(file.path)
             return t('fileMenu.done.copyPath')
           })
           break
@@ -482,7 +516,7 @@ export function installFileMenu(ctx: Context, t: MenuText, deps: FileMenuDeps = 
           void act(runCopyContents)
           break
         case 'reveal':
-          void act(() => mustOpen({ path, action: 'reveal' }, 'fileMenu.done.revealed'))
+          void act(() => mustOpen({ path: file.path, action: 'reveal' }, 'fileMenu.done.revealed'))
           break
       }
     })
@@ -490,9 +524,9 @@ export function installFileMenu(ctx: Context, t: MenuText, deps: FileMenuDeps = 
   }
 
   /** Open the menu at the pointer for one file mention. */
-  const open = (x: number, y: number, value: string): void => {
+  const open = (x: number, y: number, value: FileMenuTarget): void => {
     close()
-    path = value
+    file = value
     const root = doc.createElement('div')
     root.className = 'dsh-file-menu'
     root.setAttribute(MENU_ATTRIBUTE, '')
@@ -505,13 +539,14 @@ export function installFileMenu(ctx: Context, t: MenuText, deps: FileMenuDeps = 
     withItem = item(t('fileMenu.openWith'), 'with', true)
     root.append(
       header,
-      item(t('fileMenu.openDefault'), 'default'),
-      withItem,
+      ...(file.nativePreview ? [item(t(file.directory ? 'fileMenu.previewFolder' : 'fileMenu.preview'), 'preview')] : []),
+      ...(deps.fileTarget && !file.nativeSessionId ? [] : [item(t('fileMenu.openDefault'), 'default')]),
+      ...(deps.fileTarget && (!file.nativeSessionId || !deps.listFileApps) ? [] : [withItem]),
       separator,
-      item(t('fileMenu.saveAs'), 'save'),
+      ...(!file.directory && (!deps.fileTarget || file.nativeSessionId) ? [item(t('fileMenu.saveAs'), 'save')] : []),
       item(t('fileMenu.copyPath'), 'copy-path'),
-      item(t('fileMenu.copyContents'), 'copy-contents'),
-      item(t('fileMenu.reveal'), 'reveal'),
+      ...(!file.directory && (!deps.fileTarget || file.nativeSessionId) ? [item(t('fileMenu.copyContents'), 'copy-contents')] : []),
+      ...(deps.fileTarget && !file.nativeSessionId ? [] : [item(t(deps.fileTarget ? 'fileMenu.revealFolder' : 'fileMenu.reveal'), 'reveal')]),
     )
     const placed = placeMenu(x, y, MENU_WIDTH, MENU_HEIGHT, {
       width: window.innerWidth,
@@ -530,7 +565,7 @@ export function installFileMenu(ctx: Context, t: MenuText, deps: FileMenuDeps = 
     doc.body.appendChild(root)
     menu = root
     // Start the catalog read now so the submenu opens without a network wait.
-    void loadApps()
+    if (withItem.isConnected) void loadApps()
   }
 
   /** Open a web link in the app's in-app browser tab when one exists. */
@@ -567,9 +602,10 @@ export function installFileMenu(ctx: Context, t: MenuText, deps: FileMenuDeps = 
   const saveLink = async (url: string): Promise<string> => {
     let blob: Blob
     try {
-      const response = await fetch(url)
+      const response = await win.fetch(url, deps.webTarget ? { credentials: 'omit' } : undefined)
       if (!response.ok) throw new Error(`HTTP ${response.status}`)
       blob = await response.blob()
+      if (disposed) return ''
     } catch {
       throw new Error(t('linkMenu.saveFailed'))
     }
@@ -619,8 +655,8 @@ export function installFileMenu(ctx: Context, t: MenuText, deps: FileMenuDeps = 
     }
     root.append(
       header,
-      row(t('linkMenu.newTab'), () => openLinkInTab(url)),
-      row(t('linkMenu.newWindow'), () => openLinkNewWindow(url)),
+      row(t('linkMenu.newTab'), () => deps.openLinkTab ? deps.openLinkTab(url) : openLinkInTab(url)),
+      ...(deps.separateWindow === false ? [] : [row(t('linkMenu.newWindow'), () => openLinkNewWindow(url))]),
       row(t('linkMenu.defaultBrowser'), () => openLinkDefault(url)),
       separator,
       row(t('linkMenu.copyLink'), async () => {
@@ -641,24 +677,28 @@ export function installFileMenu(ctx: Context, t: MenuText, deps: FileMenuDeps = 
 
   /** The gesture: only file mentions and web links inside chat content are claimed. */
   const onContextMenu = (event: MouseEvent): void => {
-    const file = fileTargetFrom(event.target as Node)
+    const target = event.target as Node | null
+    const element = target instanceof win.Element ? target : target?.parentElement
+    trigger = element?.closest<HTMLElement>('button, a[href]') ?? undefined
+    const anchor = trigger?.getBoundingClientRect()
+    const x = event.clientX || (anchor?.left ?? 0)
+    const y = event.clientY || (anchor?.bottom ?? 0)
+    const legacy = !deps.fileTarget && fileTargetFrom(target)
+    const mention = legacy ? normalizeMentionPath(legacy.getAttribute('title') ?? '') : undefined
+    const file = deps.fileTarget ? deps.fileTarget(target) : mention ? { path: resolvePath(mention, ctx ? cwdFor(ctx) : undefined) ?? mention } : undefined
     if (file !== undefined) {
-      const mention = normalizeMentionPath(file.getAttribute('title') ?? '')
-      if (mention === undefined) {
-        close()
-        return
-      }
-      const resolved = resolvePath(mention, cwdFor(ctx))
       event.preventDefault()
       event.stopPropagation()
-      open(event.clientX, event.clientY, resolved ?? mention)
+      open(x, y, file)
+      if (deps.fileTarget) menu?.querySelector('button')?.focus({ preventScroll: true })
       return
     }
-    const link = webLinkFrom(event.target as Node)
+    const link = deps.webTarget ? deps.webTarget(target) : webLinkFrom(target)
     if (link !== undefined) {
       event.preventDefault()
       event.stopPropagation()
-      openLinkMenu(event.clientX, event.clientY, link.url)
+      openLinkMenu(x, y, link.url)
+      if (deps.webTarget) menu?.querySelector('button')?.focus({ preventScroll: true })
       return
     }
     close()
@@ -673,9 +713,40 @@ export function installFileMenu(ctx: Context, t: MenuText, deps: FileMenuDeps = 
   }
 
   const onKeyDown = (event: KeyboardEvent): void => {
-    if (event.key === 'Escape') close()
+    if (!menu) return
+    if (event.key === 'Escape') {
+      close()
+      if (deps.fileTarget || deps.webTarget) {
+        event.preventDefault()
+        event.stopPropagation()
+        if (trigger?.isConnected) trigger.focus({ preventScroll: true })
+      }
+    } else if (deps.fileTarget || deps.webTarget) {
+      const target = event.target as HTMLElement
+      const group = target.closest('[role="menu"]')
+      if (group !== menu && group !== submenu) return
+      if (event.key === 'Tab') { close(); return }
+      if (event.key === 'ArrowRight' && target === withItem) {
+        event.preventDefault()
+        void showSubmenu().then(() => submenu?.querySelector('button')?.focus({ preventScroll: true }))
+      } else if (event.key === 'ArrowLeft' && group === submenu) {
+        event.preventDefault()
+        hideSubmenu()
+        withItem?.focus({ preventScroll: true })
+      } else if (['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) {
+        event.preventDefault()
+        const items = [...group!.querySelectorAll<HTMLButtonElement>('button')]
+        const index = items.indexOf(target as HTMLButtonElement)
+        const next = event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1
+          : (index + items.length + (event.key === 'ArrowUp' ? -1 : 1)) % items.length
+        items[next]?.focus({ preventScroll: true })
+      }
+    }
   }
-  const onScroll = (): void => close()
+  const onScroll = (event: Event): void => {
+    if ((deps.fileTarget || deps.webTarget) && submenu?.contains(event.target as Node)) return
+    close()
+  }
 
   doc.addEventListener('contextmenu', onContextMenu, true)
   doc.addEventListener('pointerdown', onPointerDown, true)
@@ -685,6 +756,9 @@ export function installFileMenu(ctx: Context, t: MenuText, deps: FileMenuDeps = 
   window.addEventListener('resize', close)
 
   return () => {
+    disposed = true
+    for (const [element, timer] of toasts) { win.clearTimeout(timer); element.remove() }
+    toasts.clear()
     doc.removeEventListener('contextmenu', onContextMenu, true)
     doc.removeEventListener('pointerdown', onPointerDown, true)
     doc.removeEventListener('keydown', onKeyDown, true)

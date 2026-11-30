@@ -1,6 +1,6 @@
 {
   "name": "dsh-enhance",
-  "version": "0.3.14",
+  "version": "0.4.0",
   "description": "DeepSeek Harness enhancements: Markdown theme for every renderer, select-text annotations with pins, a file right-click menu, a narrower sidebar, and startup defaults (maximized window, narrowest sidebar, colourful running marker). 中文：DSH 增强插件——Markdown 主题、划词批注、文件右键菜单、侧栏宽度、启动默认状态。",
   "type": "module",
   "main": "lib/index.js",
@@ -18,6 +18,11 @@
         "@deepseek-ai/dsh-client-resources",
         "@deepseek-ai/dsh-api-session-controller"
       ]
+    }
+  },
+  "dsBot": {
+    "ui": {
+      "entry": "./lib/ds-bot.js"
     }
   },
   "exports": {

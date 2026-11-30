@@ -15,6 +15,11 @@ const sidebarProfileCss = `
   box-shadow: none;
 }
 
+/* Extend the expanded list towards the sidebar edge; the rail stays host-owned. */
+.bt-leftcol > .bt-side:not(.bt-rail) > .bt-list {
+  margin-right: -26px;
+}
+
 /* Keep the host profile above the scrollport so it can show the native sidebar
    material and the scrollport still clips every conversation row. */
 .bt-leftcol > .bt-side:not(.bt-rail):has(> .bt-list > .bt-tile-wrap:first-child) {
@@ -220,7 +225,7 @@ html[data-mac][data-windows-titlebar]:not([data-fullscreen]) .bt-leftcol > .bt-s
 html[data-mac][data-windows-titlebar]:not([data-fullscreen]) .bt-panel:not(:has(> .bt-ptabs)):has(> .bt-panel-view > .bt-drawer-top[data-window-drag]) {
   padding-top: max(0px, calc((var(--dsh-windows-titlebar-height, 40px) - 14px) / 2 - var(--dsh-frame-chrome-top, 0px)));
 }
-html[data-mac][data-windows-titlebar]:not([data-fullscreen]) .bt-panel > .bt-panel-view > .bt-drawer-top[data-window-drag] {
+html[data-mac][data-windows-titlebar]:not([data-fullscreen]) .bt-panel > .bt-panel-view > .bt-drawer-top[data-window-drag]:not(:popover-open) {
   position: relative;
   padding-top: 0;
 }
@@ -411,7 +416,7 @@ ${pillHeader} .bt-island .bt-goal-panel {
    its entrance animation instead of changing fixed containing blocks midway.
    Top-aligned with the 14px traffic lights (their top sits at 13px in the 40px
    band), as requested — the row's own top edge matches the lights' top edge. */
-${CORNER_ROW} {
+${CORNER_ROW}:not(:popover-open) {
   position: absolute !important;
   top: calc(13px - var(--dsh-frame-chrome-top, 0px)) !important;
   right: 20px !important;
@@ -439,7 +444,7 @@ ${CORNER_ROW} button,
 .bt-panel:has(> .bt-ptabs) > .bt-panel-view:has(> .bt-drawer-top) {
   padding-top: 0 !important;
 }
-.bt-panel:has(> .bt-ptabs) > .bt-panel-view > .bt-drawer-top {
+.bt-panel:has(> .bt-ptabs) > .bt-panel-view > .bt-drawer-top:not(:popover-open) {
   position: relative !important;
   inset: auto !important;
   padding: 6px 20px 0 12px !important;

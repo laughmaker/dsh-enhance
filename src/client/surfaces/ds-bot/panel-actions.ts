@@ -2,8 +2,8 @@ const botSelector = '.bt-panel:not([data-leaving]) > .bt-ptabs > .bt-ptabs-in > 
 
 const installations = new WeakMap<Document, { users: number, dispose: () => void }>()
 
-export function installPanelActions(doc: Document): () => void {
-  const entry = installations.get(doc) ?? { users: 0, dispose: mountPanelActions(doc) }
+export function installPanelActions(doc: Document, { native = false } = {}): () => void {
+  const entry = installations.get(doc) ?? { users: 0, dispose: mountPanelActions(doc, native) }
   installations.set(doc, entry)
   entry.users++
   let released = false
@@ -19,7 +19,7 @@ export function installPanelActions(doc: Document): () => void {
 
 /** Keep React's buttons in their original tree so settings, sharing and More
  * always run in the current DetailsDrawer, including its nested PanelMenu. */
-function mountPanelActions(doc: Document): () => void {
+function mountPanelActions(doc: Document, native: boolean): () => void {
   const win = doc.defaultView!
   if (!win.HTMLElement.prototype.showPopover) return () => {}
   let bot: HTMLButtonElement | null = null
@@ -32,11 +32,28 @@ function mountPanelActions(doc: Document): () => void {
   arrow.className = 'ds-panel-actions'
   arrow.setAttribute('aria-haspopup', 'dialog')
   arrow.setAttribute('aria-expanded', 'false')
+  const conversation = doc.createElement('button')
+  conversation.type = 'button'
+  conversation.className = 'bt-round ds-native-conversation-actions'
+
+  const nameOf = (button: HTMLButtonElement) => button.title.trim()
+  function activeRow(name: string) {
+    return [...doc.querySelectorAll<HTMLButtonElement>('.bt-side button[data-bot-id][aria-current="page"]')].find(row =>
+      (row.querySelector('.bt-tile-name, .bt-row-title')?.textContent ?? row.title).trim() === name)
+  }
+  conversation.onclick = () => {
+    const row = pending && activeRow(pending.name)
+    if (!row) return
+    const rect = arrow.getBoundingClientRect()
+    close(true)
+    row.dispatchEvent(new win.MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2, clientX: rect.left, clientY: rect.bottom }))
+  }
 
   function close(focus = false) {
     win.clearTimeout(timeout)
     pending = null
     if (popup) {
+      conversation.remove()
       popup.querySelector<HTMLButtonElement>('[data-info-row="more"] button[aria-expanded="true"]')?.click()
       popup.hidePopover()
       popup.removeAttribute('popover')
@@ -60,14 +77,15 @@ function mountPanelActions(doc: Document): () => void {
     }
     if (!bot || !panel) return
     if (bot.nextElementSibling !== arrow) bot.after(arrow)
-    const label = `${bot.title} ${doc.documentElement.lang.startsWith('zh') ? '操作' : 'actions'}`
+    const nameText = nameOf(bot) ?? ''
+    const label = `${nameText} ${doc.documentElement.lang.startsWith('zh') ? '操作' : 'actions'}`
     if (arrow.title !== label) {
       arrow.title = label
       arrow.setAttribute('aria-label', label)
     }
     if (!pending) return
     const row = panel.querySelector<HTMLElement>(':scope > .bt-panel-view > .bt-drawer-top')
-    if (bot.title !== pending.name || (popup && row !== popup)) return close()
+    if (nameText !== pending.name || (popup && row !== popup)) return close()
     if (popup || !row || bot.getAttribute('aria-selected') !== 'true') return
     const name = panel.querySelector(':scope > .bt-panel-view > .bt-drawer-id > .bt-drawer-name')
     if (name?.textContent !== pending.name) return close()
@@ -76,6 +94,10 @@ function mountPanelActions(doc: Document): () => void {
     row.setAttribute('popover', 'manual')
     row.setAttribute('role', 'dialog')
     row.setAttribute('aria-label', label)
+    if (native && activeRow(pending.name)) {
+      conversation.setAttribute('aria-label', doc.documentElement.lang.startsWith('zh') ? '会话操作' : 'Conversation actions')
+      row.append(conversation)
+    }
     const anchor = arrow.getBoundingClientRect()
     row.style.setProperty('--ds-actions-x', `${Math.max(4, Math.min(anchor.left, win.innerWidth - 196))}px`)
     row.style.setProperty('--ds-actions-y', `${anchor.bottom + 4}px`)
@@ -86,9 +108,10 @@ function mountPanelActions(doc: Document): () => void {
   }
 
   function open(last = false) {
-    if (!bot) return
+    const name = bot && nameOf(bot)
+    if (!bot || !name) return
     close()
-    pending = { name: bot.title, last }
+    pending = { name, last }
     timeout = win.setTimeout(() => close(), 1000)
     if (bot.getAttribute('aria-selected') !== 'true') bot.click()
     else panel?.querySelector<HTMLButtonElement>(':scope > .bt-panel-view > .bt-subhead > button:first-child')?.click()

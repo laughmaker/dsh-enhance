@@ -250,7 +250,7 @@ describe('style sets', () => {
   })
 
   it('keeps details controls below the tab strip when both are present', () => {
-    expect(dsBotChrome).toContain('.bt-panel:has(> .bt-ptabs) > .bt-panel-view > .bt-drawer-top {\n  position: relative !important;\n  inset: auto !important;')
+    expect(dsBotChrome).toContain('.bt-panel:has(> .bt-ptabs) > .bt-panel-view > .bt-drawer-top:not(:popover-open) {\n  position: relative !important;\n  inset: auto !important;')
     expect(dsBotChrome).toContain('.bt-panel:has(> .bt-ptabs) > .bt-panel-view:has(> .bt-drawer-top) {\n  padding-top: 0 !important;')
   })
 

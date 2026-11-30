@@ -408,7 +408,7 @@ export const BADGE_ATTRIBUTE = 'data-dsh-enhance-badge'
  * @param number - the annotation's 1-based position.
  * @returns the SVG markup for one badge.
  */
-function badgeGlyph(number: number): string {
+export function badgeGlyph(number: number): string {
   const digits = String(number)
   // Rounded-square tile, measured off the reference marker: the blue field is
   // square, its corner radius is a little under half the side, and the white
