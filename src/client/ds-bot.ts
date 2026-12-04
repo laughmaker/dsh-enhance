@@ -5,10 +5,13 @@ import { css as markdownAnchors } from './surfaces/ds-bot/markdown-anchors.ts'
 import { installLiquidGlass } from './surfaces/ds-bot/liquid-glass.ts'
 import { installPanelWidths } from './surfaces/ds-bot/panel-widths.ts'
 import { installSidebarBounce } from './surfaces/ds-bot/sidebar-bounce.ts'
+import { installSidebarScrollbar } from './surfaces/ds-bot/sidebar-scrollbar.ts'
+import { installSidebarToolbar } from './surfaces/ds-bot/sidebar-toolbar.ts'
 import { installPanelActions } from './surfaces/ds-bot/panel-actions.ts'
 import { installNativeAnnotations } from './surfaces/ds-bot/native-annotations.ts'
 import { installNativeAnnotationHistory } from './surfaces/ds-bot/native-annotation-history.ts'
 import { installNativeFileMenu } from './surfaces/ds-bot/native-file-menu.ts'
+import { registerNativeImageMenu } from './surfaces/ds-bot/native-image-menu.ts'
 import { registerNativeFooterPanels, type NativePluginContext } from './surfaces/ds-bot/native-footer-panels.ts'
 import { css as annotationDisplay } from './styles/annotation-display.ts'
 import { css as fileMenu } from './styles/file-menu.ts'
@@ -29,6 +32,8 @@ export function apply(ctx: NativePluginContext): void {
   if (typeof document === 'undefined') return
   installStyleSheets(ctx, document, 'ds-bot', nativeSheets)
   ctx.effect(() => installSidebarBounce(document))
+  ctx.effect(() => installSidebarScrollbar(document))
+  ctx.effect(() => installSidebarToolbar(document))
   ctx.effect(() => installLiquidGlass(document))
   let sidebarWidth: number | undefined
   let setHostSidebarWidth: ((width: number) => void) | undefined
@@ -44,6 +49,7 @@ export function apply(ctx: NativePluginContext): void {
   const enterToSend = observeEnterToSend(ctx)
   ctx.effect(() => installNativeAnnotations(document, enterToSend))
   ctx.effect(() => installNativeAnnotationHistory(document))
+  registerNativeImageMenu(ctx, document)
   ctx.effect(() => installNativeFileMenu(document))
   registerNativeFooterPanels(ctx, document)
 }

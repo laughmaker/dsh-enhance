@@ -23,12 +23,48 @@ it('mounts standalone DS Bot styles before the sidebar exists and releases them 
     expect(preview).toContain('.dsb-pv-md')
     expect(markdown).toContain('.dsb-dsh-asst-body')
     expect(chrome).toContain('.dsb-head:has(.bt-head) .bt-pill')
-    expect(chrome).not.toContain('.bt-side-collapse,')
+    expect(chrome).toContain('html[data-ds-enhance-mac] :is(.bt-title-toggle, .bt-side-collapse')
     expect(chrome).not.toContain('.dsb-head:has(.bt-head)::before')
   } finally {
     for (const dispose of cleanups.reverse()) dispose()
   }
   expect(document.head.querySelector('[data-plugin="ds-bot-enhance"]')).toBeNull()
+})
+
+it('hides the macOS sidebar toggles without hiding other controls', () => {
+  const cleanups: (() => void)[] = []
+  document.documentElement.setAttribute('data-ds-enhance-mac', '')
+  document.body.innerHTML = '<button class="bt-title-toggle">Open</button><button class="bt-side-collapse">Collapse</button><button class="bt-round">Search</button>'
+  try {
+    apply({ effect: mount => { cleanups.push(mount()) } })
+    expect(getComputedStyle(document.querySelector('.bt-title-toggle')!).display).toBe('none')
+    expect(getComputedStyle(document.querySelector('.bt-side-collapse')!).display).toBe('none')
+    expect(getComputedStyle(document.querySelector('.bt-round')!).display).not.toBe('none')
+  } finally {
+    for (const dispose of cleanups.reverse()) dispose()
+    document.documentElement.removeAttribute('data-ds-enhance-mac')
+    document.body.replaceChildren()
+  }
+})
+
+it('limits tail anchoring to the following native conversation and releases it on unload', () => {
+  const cleanups: (() => void)[] = []
+  document.body.innerHTML = '<div class="dsb-scroll" data-bt-scroll data-bt-following-tail="true"><div class="dsb-column"></div></div><div class="dsb-scroll" data-bt-scroll data-bt-following-tail="false"><div class="dsb-column"></div></div>'
+  const columns = document.querySelectorAll<HTMLElement>('.dsb-column')
+  try {
+    apply({ effect: mount => { cleanups.push(mount()) } })
+    expect(getComputedStyle(columns[0]!).getPropertyValue('overflow-anchor')).toBe('none')
+    expect(getComputedStyle(columns[1]!).getPropertyValue('overflow-anchor')).not.toBe('none')
+    columns[0]!.parentElement!.dataset.btFollowingTail = 'false'
+    expect(getComputedStyle(columns[0]!).getPropertyValue('overflow-anchor')).not.toBe('none')
+    columns[1]!.parentElement!.dataset.btFollowingTail = 'true'
+    expect(getComputedStyle(columns[1]!).getPropertyValue('overflow-anchor')).toBe('none')
+    while (cleanups.length) cleanups.pop()!()
+    expect(getComputedStyle(columns[1]!).getPropertyValue('overflow-anchor')).not.toBe('none')
+  } finally {
+    for (const dispose of cleanups.reverse()) dispose()
+    document.body.replaceChildren()
+  }
 })
 
 function widthFixture(windowWidth = 1160, onLeftCommit?: (width: number) => void) {

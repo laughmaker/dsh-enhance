@@ -19,6 +19,21 @@ body[data-ds-dark-theme] :is(.ds-annotation-editor, .ds-annotation-tray, .dsh-en
   --dsw-alias-bg-layer-2: color-mix(in srgb, var(--bt-card) 94%, var(--bt-ink));
 }
 .dsb-composer[data-bt-composer]:has(> .ds-annotation-tray) { padding-top: 40px !important; }
+.ds-annotation-tray .dsh-enhance-tray__pill {
+  border-radius: 999px;
+  corner-shape: round !important;
+}
+.ds-annotation-tray :is(.dsh-enhance-tray__chip, .dsh-enhance-tray__clear) {
+  border-radius: 999px;
+  corner-shape: round !important;
+}
+.ds-annotation-tray :is(.dsh-enhance-tray__chip, .dsh-enhance-tray__clear):focus-visible {
+  outline: 2px solid var(--bt-accent);
+  outline-offset: -3px;
+}
+.bt-leftcol:is([data-left="open"], [data-left="drawer"]) > .bt-side:not(.bt-rail) > .bt-side-top {
+  translate: var(--ds-sidebar-toolbar-shift, 0px) 0;
+}
 .dsh-enhance-tray__list { position: fixed; }
 .ds-annotation-editor .dsh-enhance-popover__confirm {
   background: #fff;
@@ -57,6 +72,28 @@ body[data-ds-dark-theme] ::highlight(ds-enhance-annotated) { background-color: r
   overflow-wrap: anywhere;
 }
 .ds-annotation-print .dsh-enhance-anno + .dsh-enhance-anno { margin-top: 10px; }
+/* While the host follows the tail, let native scroll anchoring track late
+   content growth. Once the reader leaves the tail, restore host anchoring. */
+.dsb-scroll[data-bt-scroll][data-bt-following-tail="true"] > .dsb-column {
+  overflow-anchor: none !important;
+}
+.dsb-scroll[data-bt-scroll][data-bt-following-tail="true"]::after {
+  content: "";
+  display: block;
+  height: 1px;
+  margin-top: -1px;
+  overflow-anchor: auto !important;
+}
+/* Keep the native scrollbar inside the resize grip. The measured margin follows
+   the host's actual sidebar padding, while added padding preserves row width. */
+.bt-leftcol:is([data-left="open"], [data-left="drawer"]) > .bt-side:not(.bt-rail) > .bt-list {
+  margin-right: var(--ds-sidebar-scroll-margin, -12px);
+  padding-right: max(0px, calc(-12px - var(--ds-sidebar-scroll-margin, -12px)));
+}
+.bt-leftcol:is([data-left="open"], [data-left="drawer"]) > .bt-side:not(.bt-rail) > .bt-list::-webkit-scrollbar-thumb {
+  border-left-width: 8px;
+  border-right-width: 0;
+}
 .ds-native-footer-shortcuts { display: contents; }
 [data-ds-bot-enhance-open-artifact], [data-ds-bot-enhance-skills-manager] { -webkit-app-region: no-drag; }
 .dsh-file-menu { -webkit-app-region: no-drag; }

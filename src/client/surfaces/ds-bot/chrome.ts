@@ -15,11 +15,6 @@ const sidebarProfileCss = `
   box-shadow: none;
 }
 
-/* Extend the expanded list towards the sidebar edge; the rail stays host-owned. */
-.bt-leftcol > .bt-side:not(.bt-rail) > .bt-list {
-  margin-right: -26px;
-}
-
 /* Keep the host profile above the scrollport so it can show the native sidebar
    material and the scrollport still clips every conversation row. */
 .bt-leftcol > .bt-side:not(.bt-rail):has(> .bt-list > .bt-tile-wrap:first-child) {
@@ -250,8 +245,7 @@ body[data-ds-dark-theme] {
   --bt-user: color-mix(in srgb, var(--bt-ink) 12%, var(--bt-main)) !important;
 }
 
-/* Centre the expanded toolbar in the 40px caption band. The rail's top
-   clearance is set with its width rule below. */
+/* Keep the expanded toolbar's previous top clearance on legacy surfaces. */
 .bt-leftcol:not([data-left="rail"]) {
   padding-top: 5px !important;
 }
@@ -425,6 +419,27 @@ ${CORNER_ROW}:not(:popover-open) {
   z-index: 50 !important;
   justify-content: flex-end !important;
 }
+${legacyChrome ? '' : `
+/* The native macOS traffic lights are centred in the host's caption band.
+   Align the toolbar centres, not their top edges, to that same band. */
+html[data-ds-enhance-mac][data-windows-titlebar]:not([data-fullscreen]) .bt-leftcol:not([data-left="rail"]) {
+  padding-top: 0 !important;
+}
+html[data-ds-enhance-mac][data-windows-titlebar]:not([data-fullscreen]) .bt-leftcol:not([data-left="rail"]) .bt-side-top {
+  height: var(--bt-titlebar-h, 52px);
+  align-items: center;
+}
+html[data-ds-enhance-mac][data-windows-titlebar]:not([data-fullscreen]) .bt-panel:not(:has(> .bt-ptabs)) > .bt-panel-view > .bt-drawer-top:not(:popover-open) {
+  top: 0 !important;
+  height: var(--bt-titlebar-h, 52px);
+  min-height: 0;
+  align-items: center;
+}
+/* The titlebar toggle and sidebar's own collapse control are the same host action. */
+html[data-ds-enhance-mac] :is(.bt-title-toggle, .bt-side-collapse, button[data-sidebar-toggle], button[data-sidebar-opener]) {
+  display: none !important;
+}
+`}
 
 /* Buttons inside the native caption band must remain interactive. The host
    already exempts the pill; also exempt the relocated panel controls. */
@@ -548,6 +563,30 @@ html[data-windows-titlebar] .bt-panel:not(:has(> .bt-ptabs)):has(> .bt-panel-vie
 html[data-windows-titlebar] .bt-panel:not(:has(> .bt-ptabs)):has(> .bt-panel-view > .bt-subhead)::before {
   height: 10px !important;
 }
+
+${legacyChrome ? '' : `
+/* The un-tabbed native details actions occupy the caption band itself. Keep
+   the settings header in the same band and leave its controls above the drag area. */
+html[data-ds-enhance-mac][data-windows-titlebar]:not([data-fullscreen]) .bt-panel:not(:has(> .bt-ptabs)):has(> .bt-panel-view > .bt-subhead[data-window-drag]) {
+  padding-top: 0 !important;
+}
+html[data-ds-enhance-mac][data-windows-titlebar]:not([data-fullscreen]) .bt-panel:not(:has(> .bt-ptabs)):has(> .bt-panel-view > .bt-subhead[data-window-drag])::before {
+  height: 0 !important;
+}
+html[data-ds-enhance-mac][data-windows-titlebar]:not([data-fullscreen]) .bt-panel:not(:has(> .bt-ptabs)) > .bt-panel-view > .bt-subhead[data-window-drag] {
+  box-sizing: border-box;
+  height: var(--bt-titlebar-h, 52px);
+  min-height: 0;
+  flex: none;
+  padding-block: 0 !important;
+  align-items: center;
+}
+/* In the tabbed fallback, the overview action row has a 6px top inset. */
+html[data-ds-enhance-mac][data-windows-titlebar]:not([data-fullscreen]) .bt-panel:has(> .bt-ptabs):not(:has(> .bt-ptabs .ds-panel-actions)) > .bt-panel-view > .bt-subhead {
+  padding-top: 6px !important;
+  padding-bottom: 0 !important;
+}
+`}
 
 /* Also lift the whole subheader above any residual drag strip and make it and
    every descendant a no-drag island, so the back/close controls (Bot settings
