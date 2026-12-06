@@ -45,4 +45,36 @@ it('keeps untabbed Details native while retaining the tabbed Bot actions menu', 
   }
 })
 
+it('removes the actions arrow while browser or side tabs exist and restores native details controls', async () => {
+  const proto = HTMLElement.prototype
+  const show = Object.getOwnPropertyDescriptor(proto, 'showPopover')
+  const hide = Object.getOwnPropertyDescriptor(proto, 'hidePopover')
+  Object.defineProperty(proto, 'showPopover', { configurable: true, value() {} })
+  Object.defineProperty(proto, 'hidePopover', { configurable: true, value() {} })
+  document.body.innerHTML = `<aside class="bt-panel" data-view="details"><div class="bt-ptabs"><div class="bt-ptabs-in">
+    <button class="bt-ptab-bot" title="Bot A" aria-selected="true"><span class="bt-mark"></span></button>
+    </div></div><div class="bt-panel-view"><div class="bt-drawer-top"><button aria-label="Settings">Settings</button></div>
+    <div class="bt-drawer-id"><button class="bt-drawer-name">Bot A</button></div></div></aside>`
+  const dispose = installPanelActions(document, { native: true })
+  try {
+    const strip = document.querySelector('.bt-ptabs-in')!
+    expect(strip.querySelector('.ds-panel-actions')).not.toBeNull()
+    for (const attribute of ['data-tab="browser"', 'data-side="chat"']) {
+      strip.insertAdjacentHTML('beforeend', `<div class="bt-ptab-wrap" ${attribute}><button>Tab</button></div>`)
+      await Promise.resolve()
+      expect(strip.querySelector('.ds-panel-actions')).toBeNull()
+      expect(document.querySelector('.bt-drawer-top button')).not.toBeNull()
+      strip.querySelector('.bt-ptab-wrap')!.remove()
+      await Promise.resolve()
+      expect(strip.querySelector('.ds-panel-actions')).not.toBeNull()
+    }
+  } finally {
+    dispose()
+    if (show) Object.defineProperty(proto, 'showPopover', show)
+    else Reflect.deleteProperty(proto, 'showPopover')
+    if (hide) Object.defineProperty(proto, 'hidePopover', hide)
+    else Reflect.deleteProperty(proto, 'hidePopover')
+  }
+})
+
 afterEach(() => { document.body.replaceChildren(); vi.restoreAllMocks() })

@@ -516,8 +516,10 @@ ${CORNER_ROW} button,
   background: var(--ds-tab-hover);
 }
 .bt-ptab-bot[aria-selected="true"]:has(+ .ds-panel-actions)::before { background: var(--ds-tab-selected); }
-.bt-ptab-bot:has(+ .ds-panel-actions):not(:has(.bt-ptab-name))::after {
+.bt-ptab-bot:has(+ .ds-panel-actions):not(:has(.bt-ptab-name))::after,
+.bt-ptabs-in:has(> .bt-ptab-wrap) > .bt-ptab-bot:not(:has(.bt-ptab-name))::after {
   content: attr(title); overflow: hidden; text-overflow: ellipsis;
+  max-width: 96px;
 }
 .bt-panel > .bt-ptabs .ds-panel-actions {
   position: sticky; left: calc(var(--ds-identity-width) + 2px); z-index: 4; flex: none;

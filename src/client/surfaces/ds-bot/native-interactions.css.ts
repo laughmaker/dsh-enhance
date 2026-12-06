@@ -98,6 +98,12 @@ body[data-ds-dark-theme] ::highlight(ds-enhance-annotated) { background-color: r
   width: 4px;
   right: -4px;
 }
+/* The host gradient assumes its original 8px grip straddles the edge.
+   This 4px outside grip starts at the edge, so paint at its start. */
+.bt-leftcol:is([data-left="open"], [data-left="drawer"]) > .bt-leftcol-grip:is(:hover, :active),
+[data-ds-enhance-resizing] .bt-leftcol:is([data-left="open"], [data-left="drawer"]) > .bt-leftcol-grip {
+  background: linear-gradient(to right, var(--bt-line-2) 0 2px, transparent 2px);
+}
 /* Center the guide beneath the existing expanded section chevron. */
 .bt-leftcol .bt-sec[data-collapsed="false"]:hover .bt-sec-body-in::before {
   left: 9.75px;

@@ -76,6 +76,13 @@ function mountPanelActions(doc: Document, native: boolean): () => void {
       panel = bot?.closest('.bt-panel') ?? null
     }
     if (!bot || !panel) return
+    // Workspace tabs already provide the Bot tab for returning to Details.
+    // Keep its native Details controls available instead of adding an arrow.
+    if (bot.parentElement?.querySelector(':scope > .bt-ptab-wrap')) {
+      if (pending || popup) close()
+      arrow.remove()
+      return
+    }
     if (bot.nextElementSibling !== arrow) bot.after(arrow)
     const nameText = nameOf(bot) ?? ''
     const label = `${nameText} ${doc.documentElement.lang.startsWith('zh') ? '操作' : 'actions'}`
