@@ -84,8 +84,7 @@ body[data-ds-dark-theme] ::highlight(ds-enhance-annotated) { background-color: r
   margin-top: -1px;
   overflow-anchor: auto !important;
 }
-/* Keep the native scrollbar inside the resize grip. The measured margin follows
-   the host's actual sidebar padding, while added padding preserves row width. */
+/* Align the painted scrollbar with the sidebar edge while preserving row width. */
 .bt-leftcol:is([data-left="open"], [data-left="drawer"]) > .bt-side:not(.bt-rail) > .bt-list {
   margin-right: var(--ds-sidebar-scroll-margin, -12px);
   padding-right: max(0px, calc(-12px - var(--ds-sidebar-scroll-margin, -12px)));
@@ -93,6 +92,15 @@ body[data-ds-dark-theme] ::highlight(ds-enhance-annotated) { background-color: r
 .bt-leftcol:is([data-left="open"], [data-left="drawer"]) > .bt-side:not(.bt-rail) > .bt-list::-webkit-scrollbar-thumb {
   border-left-width: 8px;
   border-right-width: 0;
+}
+/* Reserve the inner four pixels for the thumb; resize remains available outside. */
+.bt-leftcol:is([data-left="open"], [data-left="drawer"]) > .bt-leftcol-grip {
+  width: 4px;
+  right: -4px;
+}
+/* Center the guide beneath the existing expanded section chevron. */
+.bt-leftcol .bt-sec[data-collapsed="false"]:hover .bt-sec-body-in::before {
+  left: 9.75px;
 }
 .ds-native-footer-shortcuts { display: contents; }
 [data-ds-bot-enhance-open-artifact], [data-ds-bot-enhance-skills-manager] { -webkit-app-region: no-drag; }

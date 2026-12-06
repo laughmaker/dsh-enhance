@@ -59,8 +59,8 @@ export function installSidebarScrollbar(doc: Document): () => void {
     const style = win.getComputedStyle(side)
     const border = win.getComputedStyle(column)
     const contentRight = box.right - (parseFloat(style.paddingRight) || 0) - (parseFloat(style.borderRightWidth) || 0)
-    // The host's 8px resize grip extends 4px into the sidebar.
-    const target = col.right - (parseFloat(border.borderRightWidth) || 0) - 4
+    // Align the painted thumb with the inner edge of the sidebar border.
+    const target = col.right - (parseFloat(border.borderRightWidth) || 0)
     const value = `${Math.round((contentRight - target) * 100) / 100}px`
     const current = side.style.getPropertyValue(variable)
     if (current !== value) {

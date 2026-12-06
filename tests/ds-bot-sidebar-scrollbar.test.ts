@@ -12,7 +12,7 @@ it('aligns to measured shell padding and restores previous styles through rail a
   const measureColumn = vi.spyOn(column, 'getBoundingClientRect').mockReturnValue(bounds(220))
   vi.spyOn(side, 'getBoundingClientRect').mockReturnValue(bounds(208))
   const dispose = installSidebarScrollbar(document)
-  expect(side.style.getPropertyValue('--ds-sidebar-scroll-margin')).toBe('-20px')
+  expect(side.style.getPropertyValue('--ds-sidebar-scroll-margin')).toBe('-24px')
   await wait()
   measureColumn.mockClear()
   for (let i = 0; i < 30; i++) document.querySelector('#chat')!.append(document.createElement('span'))
@@ -27,7 +27,7 @@ it('aligns to measured shell padding and restores previous styles through rail a
   side.classList.remove('bt-rail')
   column.dataset.left = 'open'
   await wait()
-  expect(side.style.getPropertyValue('--ds-sidebar-scroll-margin')).toBe('-20px')
+  expect(side.style.getPropertyValue('--ds-sidebar-scroll-margin')).toBe('-24px')
   const replacement = column.cloneNode(true) as HTMLElement
   const newSide = replacement.querySelector<HTMLElement>('.bt-side')!
   newSide.style.setProperty('--ds-sidebar-scroll-margin', '-7px', 'important')
@@ -36,10 +36,10 @@ it('aligns to measured shell padding and restores previous styles through rail a
   column.replaceWith(replacement)
   await wait()
   expect(side.style.getPropertyValue('--ds-sidebar-scroll-margin')).toBe('-31px')
-  expect(newSide.style.getPropertyValue('--ds-sidebar-scroll-margin')).toBe('-8px')
+  expect(newSide.style.getPropertyValue('--ds-sidebar-scroll-margin')).toBe('-12px')
   newSide.style.setProperty('--ds-sidebar-scroll-margin', '-9px', 'important')
   await wait()
-  expect(newSide.style.getPropertyValue('--ds-sidebar-scroll-margin')).toBe('-8px')
+  expect(newSide.style.getPropertyValue('--ds-sidebar-scroll-margin')).toBe('-12px')
   dispose()
   dispose()
   expect(newSide.style.getPropertyValue('--ds-sidebar-scroll-margin')).toBe('-9px')

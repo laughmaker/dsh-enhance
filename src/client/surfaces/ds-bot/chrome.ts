@@ -428,6 +428,14 @@ html[data-ds-enhance-mac][data-windows-titlebar]:not([data-fullscreen]) .bt-left
 html[data-ds-enhance-mac][data-windows-titlebar]:not([data-fullscreen]) .bt-leftcol:not([data-left="rail"]) .bt-side-top {
   height: var(--bt-titlebar-h, 52px);
   align-items: center;
+  /* The host reserves caption space with a margin in newer releases. The
+     right-aligned actions already clear the lights at the supported floor. */
+  margin-left: 0 !important;
+  padding-inline-start: 0 !important;
+  flex-wrap: nowrap !important;
+}
+html[data-ds-enhance-mac][data-windows-titlebar]:not([data-fullscreen]) .bt-leftcol:not([data-left="rail"]) .bt-side-top > button {
+  flex-shrink: 0;
 }
 html[data-ds-enhance-mac][data-windows-titlebar]:not([data-fullscreen]) .bt-panel:not(:has(> .bt-ptabs)) > .bt-panel-view > .bt-drawer-top:not(:popover-open) {
   top: 0 !important;
@@ -684,11 +692,7 @@ ${sidebarProfileCss}
 
 /* ---- Sidebar section headers (DS Bot tree) ---- */
 
-/* The disclosure chevron's glyph sits ~2.5px right of the hover guide line
-   that descends through the child rows (the 14px chev box is centred at 25px,
-   the guide at ~22.75px), so its tip misses the line. Nudge only the glyph
-   left with a relative offset so the tip lands on the guide; the title row,
-   its spacing and the button hit area stay exactly where they were. */
+/* Preserve the chevron's established offset and the section header hit area. */
 .bt-leftcol .bt-sec-chev {
   position: relative !important;
   left: -2.5px !important;
