@@ -28,33 +28,11 @@ const sidebarProfileCss = `
   display: none;
 }
 
-/* Keep the host profile above the scrollport so it can show the native sidebar
-   material and the scrollport still clips every conversation row. */
-.bt-leftcol > .bt-side:not(.bt-rail):has(> .bt-list > .bt-tile-wrap:first-child) {
-  position: relative;
-  /* Host tile: 60px avatar, 18px name, 4px gap, 10px button padding. */
-  --ds-profile-padding-top: 6px;
-  --ds-profile-task-height: 0px;
-  --ds-profile-height: calc(107px + var(--ds-profile-padding-top) + var(--ds-profile-task-height));
-}
-.bt-leftcol > .bt-side:not(.bt-rail):has(> .bt-list > .bt-tile-wrap:first-child > .bt-tile > .bt-task-pill) {
-  /* The optional task count adds an 18px pill, 4px margin and 4px gap. */
-  --ds-profile-task-height: 26px;
-}
-.bt-leftcol > .bt-side:not(.bt-rail) > .bt-list:has(> .bt-tile-wrap:first-child) {
-  margin-top: var(--ds-profile-height);
-}
-.bt-leftcol > .bt-side:not(.bt-rail) > .bt-list > .bt-tile-wrap:first-child {
-  /* The static block position is the scrollport's top. Anchor inline sizing
-     to the sidebar so the tile stays centred outside the scroll clip. */
-  position: absolute;
-  inset-inline: 0;
-  translate: 0 -100%;
-  box-sizing: border-box;
-  padding-top: var(--ds-profile-padding-top);
-  height: var(--ds-profile-height);
-  z-index: 2;
-}
+/* Keep the host profile tile in normal flow inside the list. DS Bot >= 0.4.10
+   makes .bt-list position: relative (and the scroll container), so a tile
+   lifted above the scrollport with position:absolute + translate is clipped
+   by overflow-y:auto; the reserved margin-top would then leave a blank gap
+   instead of a card. Do not lift or reserve space for it. */
 .bt-leftcol > .bt-side:not(.bt-rail) > .bt-list > .bt-tile-wrap:first-child > .bt-tile {
   width: 127px;
   max-width: 100%;
