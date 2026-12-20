@@ -302,11 +302,15 @@ describe('style sets', () => {
     expect(dsBotChrome.match(/body:has\(> \.bt-menu\)/g)).toHaveLength(1)
   })
 
-  it('reserves space above the list for the transparent main profile and hides its role chip', () => {
+  it('keeps the host profile tile in normal flow instead of lifting it above the list', () => {
     const profile = '.bt-leftcol > .bt-side:not(.bt-rail) > .bt-list > .bt-tile-wrap:first-child'
-    expect(dsBotChrome).toContain('.bt-list:has(> .bt-tile-wrap:first-child) {\n  margin-top: var(--ds-profile-height);')
+    // DS Bot >= 0.4.10 makes .bt-list position: relative, so a tile lifted
+    // with position:absolute + translate is clipped by overflow-y:auto.
+    // No gap may be reserved and the tile must not be lifted.
+    expect(dsBotChrome).not.toContain('margin-top: var(--ds-profile-height)')
+    expect(dsBotChrome).not.toContain('--ds-profile-height')
+    expect(dsBotChrome).not.toMatch(/\.bt-tile-wrap:first-child\s*\{[^}]*position:\s*absolute/)
     expect(dsBotChrome).toContain(`${profile} > .bt-tile > .bt-chip {\n  display: none;`)
-    expect(dsBotChrome).toMatch(/:has\(> \.bt-list > \.bt-tile-wrap:first-child > \.bt-tile > \.bt-task-pill\) \{[^}]*--ds-profile-task-height: 26px;/)
   })
 
   it('keeps the settings subheader clickable above the panel caption band', () => {
