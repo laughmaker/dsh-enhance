@@ -18,6 +18,17 @@ body[data-ds-dark-theme] :is(.ds-annotation-editor, .ds-annotation-tray, .dsh-en
   --dsw-alias-bg-layer-1: color-mix(in srgb, var(--bt-card) 98%, var(--bt-ink));
   --dsw-alias-bg-layer-2: color-mix(in srgb, var(--bt-card) 94%, var(--bt-ink));
 }
+/* Share the main composer's native 812px cap with its sibling queue dock.
+   Both already fill the same available width inside the composer root. */
+.dsb-composer-root:has(> .dsb-queue-dock:not(.dsb-queue-classic)) {
+  --ds-composer-max-width: min(812px, 100%);
+}
+.dsb-composer-root:has(> .dsb-queue-dock:not(.dsb-queue-classic)) > .dsb-composer-wrap {
+  max-width: var(--ds-composer-max-width);
+}
+.dsb-composer-root:has(> .dsb-composer-wrap) > .dsb-queue-dock:not(.dsb-queue-classic) {
+  max-width: var(--ds-composer-max-width) !important;
+}
 .dsb-composer[data-bt-composer]:has(> .ds-annotation-tray) { padding-top: 40px !important; }
 .ds-annotation-tray .dsh-enhance-tray__pill {
   border-radius: 999px;
